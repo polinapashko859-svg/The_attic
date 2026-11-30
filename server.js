@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 const { sequelize, Sketch, Comment, Message } = require('./models');
 const sketchRoutes = require('./routes/sketchRoutes');
 const authRoutes = require('./routes/auth');
+const createApiRouter = require('./routes/api');
 const requestLogger = require('./middleware/logger');
 const authSimulation = require('./middleware/authSim');
 const limits = require('./config/limits.json');
@@ -34,6 +35,7 @@ app.use((req, res, next) => {
 
 app.use('/auth', authRoutes);
 app.use('/sketches', sketchRoutes);
+app.use('/api/v1', createApiRouter());
 
 const countWords = (text) => (text.match(/[\p{L}\p{N}]+/gu) || []).length;
 
@@ -299,6 +301,20 @@ app.use((err, req, res, next) => {
         return next(err);
     }
 
+    if (req.path.startsWith('/api/v1')) {
+        const code = statusCode === 413
+            ? 'PAYLOAD_TOO_LARGE'
+            : statusCode === 400
+                ? 'INVALID_REQUEST'
+                : 'INTERNAL_SERVER_ERROR';
+        const message = statusCode === 413
+            ? 'Тело запроса слишком большое.'
+            : statusCode === 400
+                ? 'Некорректный JSON или параметры запроса.'
+                : 'Внутренняя ошибка сервера.';
+        return res.status(statusCode).json({ error: { code, message } });
+    }
+
     if (statusCode !== 500) {
         const message = statusCode === 413
             ? 'Тело запроса слишком большое. Уменьшите размер данных и повторите попытку.'
@@ -337,7 +353,7 @@ app.listen(PORT, async () => {
         console.error('Ошибка подключения к базе данных:', error.message);
     }
     console.log(`Сервер "The Attic" запущен: http://localhost:${PORT}`);
-    console.log('Ветка: pz21 (четный вариант — логирование в БД)');
+    console.log('REST API: http://localhost:' + PORT + '/api/v1');
 });
 
 module.exports = app;
