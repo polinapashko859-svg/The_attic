@@ -1,58 +1,105 @@
 # The Attic
 
-The Attic is a React application for sharing sketches. PostgreSQL (through Sequelize) stores users and sketches; MongoDB (through Mongoose) stores real-time discussion messages.
+**The Attic** — социальная сеть для историй, зарисовок и общения. Клиент получает публикации и профили через собственный Express API; публикации и пользователи хранятся в PostgreSQL, сообщения и обсуждения — в MongoDB.
 
-## Run locally
+## Возможности
 
-1. Configure the existing PostgreSQL settings in `config/config.json` and set `MONGO_URI` and `JWT_SECRET` in the server environment.
-2. Start the API and Socket.IO server from the project root with `npm run dev`.
-3. Start the React client from `client` with `npm run dev`. The local API default is `http://127.0.0.1:3000`; set `VITE_API_URL` if the API is elsewhere, and optionally set `VITE_SOCKET_URL` if Socket.IO uses a different origin.
+- Лента публикаций с поиском, фильтрацией по веткам, сортировкой и серверной пагинацией.
+- Регистрация и вход с хешированием пароля и JWT.
+- Создание, редактирование и удаление собственных публикаций.
+- Лайки публикаций с сохранением в PostgreSQL и оптимистичным обновлением интерфейса.
+- Поиск книг в Open Library и прикрепление выбранной книги к публикации как источника вдохновения.
+- Публичные и личные профили, контакты и личные сообщения.
+- Обсуждения публикаций и личные чаты в реальном времени через Socket.IO.
+- Защита маршрутов авторизацией, ограничение частоты попыток входа и базовые HTTP-заголовки безопасности.
+- REST API на Express, Sequelize/PostgreSQL и дополнительные учебные маршруты MongoDB/Mongoose.
+- Страница 404, адаптивная навигация и ссылка перехода к основному содержимому.
 
-The server uses the configured PostgreSQL database for authentication and sketch records. MongoDB must be available for message history.
+Подробное описание HTTP-эндпоинтов и событий Socket.IO находится в [API.md](./API.md).
 
-## Run with Docker Compose
+## Технологии
 
-The Compose setup runs the React client behind Nginx, the Node.js API, PostgreSQL, and MongoDB. Nginx serves the frontend and proxies API requests and Socket.IO to the backend.
+- Клиент: React, Vite, React Router, Axios.
+- Сервер: Node.js, Express, Socket.IO.
+- PostgreSQL: Sequelize и миграции.
+- MongoDB: Mongoose.
+- Проверки: Node.js Test Runner, Supertest, Vitest и React Testing Library.
 
-1. Copy `.env.example` to `.env` and set a private `JWT_SECRET`.
-2. From the project root, run:
+## Запуск локально
+
+Требуются Node.js 22.12+ и npm. Для полной работы нужны PostgreSQL и MongoDB.
+
+1. Установите зависимости:
 
    ```sh
-   docker compose up --build
+   npm ci
+   npm ci --prefix client
    ```
 
-3. Open `http://localhost`. The API is also available directly at `http://localhost:3000`; `http://localhost/health` reports whether both databases are connected.
+2. Скопируйте `.env.example` в `.env` и задайте `JWT_SECRET`, `MONGO_URI` и `CLIENT_URL`. Настройки локального PostgreSQL находятся в `config/config.json`; перед запуском укажите там параметры своей базы данных.
 
-The backend runs Sequelize migrations before starting. PostgreSQL and MongoDB data persist in named volumes. Stop the services with `docker compose down`; `docker compose down -v` also deletes database data. Set `FRONTEND_PORT` or `BACKEND_PORT` in `.env` to change the published host ports.
+3. Примените миграции и при необходимости загрузите демонстрационные записи:
 
-The images use `node:22-alpine` because the current Vite toolchain requires a newer Node.js than Node 18. Docker pulls `postgres:15-alpine`, `mongo:7`, and `nginx:alpine` from Docker Hub. If Docker Hub is inaccessible, configure a registry mirror in the Docker daemon or use an accessible registry.
+   ```sh
+   npx sequelize-cli db:migrate
+   npm run seed:attic
+   ```
 
-## Real-time sketch discussions
+Миграция `20261207180000-add-inspiration-book-to-sketches` добавляет к публикациям поле книги для вдохновения. Существующую базу необходимо обновить обычной командой `npx sequelize-cli db:migrate` до запуска новой версии приложения.
 
-Each sketch detail page has a separate Socket.IO discussion room. Anyone can join and read the latest 100 messages; sending a message requires a valid login token. Discussion messages are stored in MongoDB and broadcast to users in that sketch's room. Presence counts and join/leave notifications are also sent in real time.
+4. Запустите API и клиент в отдельных терминалах:
 
-The authenticated **Сообщения** page provides private one-to-one conversations. Contacts come from PostgreSQL; personal message history is stored separately in MongoDB and delivered to the matching conversation room.
-Each signed-in user can remove a contact from their own list. This does not delete the account or the message history; the preference is stored in PostgreSQL.
-Authentication is stored per browser tab, so each tab can use a separate account. After updating from a version that used shared local storage, sign in again in each tab.
+   ```sh
+   npm run dev
+   npm --prefix client run dev
+   ```
 
-Profiles have a public page with an avatar, short bio, and the author's publications. Click the signed-in user's name in the header to open your profile; click an author's name on a publication to open theirs. From a public profile, authenticated users can start a private conversation.
+По умолчанию API доступен на `http://127.0.0.1:3000`, клиент — на `http://127.0.0.1:5173`. Адрес API можно переопределить переменной `VITE_API_URL`; для Socket.IO при необходимости задаётся `VITE_SOCKET_URL`.
 
-The private **Профиль** page lets authenticated users edit their name, email, bio, and avatar URL. Email addresses are normalized to lowercase and checked for duplicates. Profile fields are added by the migration below.
+## Проверки
 
-To create the updated sample authors and eight themed sketches, run the additive migration and the idempotent demo seed script:
+Для REST API-тестов необходим отдельный PostgreSQL database из секции `test` в `config/config.json`. Тесты создают и удаляют собственные записи с уникальными email и заголовками, не очищая базу целиком.
 
 ```sh
-npx sequelize-cli db:migrate
-npm run seed:attic
+npx sequelize-cli db:create --env test
+npx sequelize-cli db:migrate --env test
+npm test
+npm --prefix client test
+npm --prefix client run lint
+npm --prefix client run build
 ```
 
-The demo seeder adds four fictional authors with local illustrated avatars. It does not delete existing users or publications.
+Для ручной проверки REST API можно использовать Postman или `curl`; примеры есть в [API.md](./API.md).
 
-Socket events:
+## Бесплатный публичный демо-хостинг
 
-- Client → server: `sketch:join` with `{ sketchId }`; `sketch:message` with `{ content }` and an acknowledgement callback.
-- Server → client: `sketch:history`, `sketch:message`, `sketch:presence`, `sketch:user-joined`, `sketch:user-left`, and `sketch:error`.
+В репозитории подготовлены [Render Blueprint](./render.yaml) для API и [настройка SPA для Vercel](./client/vercel.json) для React-клиента. Внешние базы данных рекомендуются, чтобы не зависеть от временной файловой системы веб-сервиса:
 
-Post titles are limited to 3–100 characters, body text to 10–10,000 characters, and image links to valid HTTP(S) URLs. Reading time is calculated on the server. Chat message content is limited to 2,000 characters; the server keeps the most recent 100 messages in each history response.
+- **React:** [Vercel Hobby](https://vercel.com/pricing).
+- **Express и Socket.IO:** [Render Free Web Service](https://render.com/docs/free).
+- **PostgreSQL:** [Neon Free](https://neon.com/pricing).
+- **MongoDB:** [MongoDB Atlas Free](https://www.mongodb.com/pricing).
 
-Run the focused publication validation tests with `npm test`.
+План действий:
+
+1. Загрузите репозиторий в GitHub и создайте бесплатный проект PostgreSQL в Neon и кластер MongoDB Atlas.
+2. В Render создайте Blueprint из репозитория. Добавьте в переменные API `DATABASE_URL` (строка Neon с `sslmode=require`), `MONGO_URI` (строка Atlas) и `CLIENT_URL` (публичный origin фронтенда, без завершающего `/`). Render сгенерирует `JWT_SECRET`.
+3. В Vercel импортируйте этот репозиторий, задайте Root Directory `client` и переменную `VITE_API_URL` равной публичному URL API Render.
+4. После первого деплоя добавьте точный URL Vercel в `CLIENT_URL` Render, чтобы браузер и Socket.IO могли подключаться с разрешённого адреса.
+5. Проверьте `https://<адрес-api>/health`, затем зарегистрируйтесь и создайте тестовую публикацию через сайт. При необходимости загрузите демонстрационные записи командой `npm run seed:attic` из Render Shell.
+
+У бесплатных планов есть ограничения и они могут меняться. Render Free засыпает после периода бездействия (первый запрос после паузы может ждать запуск) и его локальные файлы не сохраняются; бесплатная PostgreSQL от Render ограничена сроком хранения, поэтому для постоянной учебной демо-ссылки здесь рекомендован Neon. Не загружайте пароли, JWT-секреты и строки подключений в Git.
+
+Поиск книг выполняется сервером через публичный API Open Library. Отдельный API-ключ не нужен; поиск в интерфейсе доступен авторизованным пользователям, а привязанные книги сопровождаются ссылкой на каталог Open Library.
+
+## Docker
+
+Локально весь проект вместе с базами можно запустить через Compose:
+
+```powershell
+Copy-Item .env.example .env
+# Замените значение JWT_SECRET в .env на длинный случайный секрет.
+docker compose up --build
+```
+
+Откройте `http://localhost`. При нестандартном URL/порту фронтенда задайте `DOCKER_CLIENT_URL` в `.env`. Compose предназначен для локального запуска, а не для бесплатного публичного хостинга.

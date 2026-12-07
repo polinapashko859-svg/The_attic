@@ -1,12 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const sketchController = require('../controllers/sketchController');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, optionalAuthMiddleware } = require('../middleware/auth');
 
-router.get('/', sketchController.getAllSketches); 
-router.get('/:id', sketchController.getSketchById);
+router.get('/', optionalAuthMiddleware, sketchController.getAllSketches);
+router.get('/:id', optionalAuthMiddleware, sketchController.getSketchById);
 
 router.post('/', authMiddleware, sketchController.createSketch);
+router.put('/:id/like', authMiddleware, sketchController.likeSketch);
+router.delete('/:id/like', authMiddleware, sketchController.unlikeSketch);
 router.put('/:id', authMiddleware, sketchController.updateSketch);
 router.delete('/:id', authMiddleware, sketchController.deleteSketch);
 

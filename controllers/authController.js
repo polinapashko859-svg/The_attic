@@ -10,7 +10,7 @@ const emailMatches = (email) => where(fn('LOWER', col('email')), email);
 
 exports.register = async (req, res, next) => {
     try {
-        const { email, password, name, role } = req.body;
+        const { email, password, name } = req.body;
         const normalizedEmail = normalizeEmail(email);
 
         if (!normalizedEmail || !password) {
@@ -28,7 +28,7 @@ exports.register = async (req, res, next) => {
             email: normalizedEmail,
             passwordHash,
             name: name || "Аноним",
-            role: role || 'user'
+            role: 'user'
         });
 
         res.status(201).json({

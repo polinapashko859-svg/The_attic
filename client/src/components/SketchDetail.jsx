@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../api';
 import SketchDiscussion from './SketchDiscussion';
+import LikeButton from './LikeButton';
 import { normalizeSketchBranch, SKETCH_BRANCHES } from '../constants/sketchBranches';
 import UserAvatar from './UserAvatar';
 import {
@@ -207,6 +208,27 @@ export default function SketchDetail({ user }) {
           <h1 className="sketch-title" style={{ fontSize: '2.8rem' }}>{sketch.title}</h1>
           <p className="sketch-content" style={{ fontSize: '1.1rem', whiteSpace: 'pre-wrap' }}>{sketch.content}</p>
           
+          {sketch.inspirationBook && (
+            <aside className="inspiration-book-detail" aria-label="Книга для вдохновения">
+              {sketch.inspirationBook.coverUrl && (
+                <img
+                  src={sketch.inspirationBook.coverUrl}
+                  alt={`Обложка книги «${sketch.inspirationBook.title}»`}
+                  loading="lazy"
+                />
+              )}
+              <div>
+                <span>Книга для вдохновения</span>
+                <a href={sketch.inspirationBook.url} target="_blank" rel="noreferrer">
+                  {sketch.inspirationBook.title}
+                </a>
+                <p>{sketch.inspirationBook.authors.join(', ') || 'Автор не указан'}</p>
+                {sketch.inspirationBook.firstPublishYear && <small>{sketch.inspirationBook.firstPublishYear}</small>}
+                <small>Источник: Open Library</small>
+              </div>
+            </aside>
+          )}
+
           {sketch.imageUrl && (
             <div className="sketch-image-wrapper">
               <img src={sketch.imageUrl} alt={sketch.title} />
@@ -215,6 +237,13 @@ export default function SketchDetail({ user }) {
 
           <div className="card-actions-bar">
             <span className="action-time">⏳ {sketch.readingTime || 2} мин</span>
+            <LikeButton
+              key={`${sketch.id}:${sketch.likesCount}:${sketch.likedByMe}`}
+              sketchId={sketch.id}
+              likesCount={sketch.likesCount}
+              likedByMe={sketch.likedByMe}
+              user={user}
+            />
             {isOwner && (
               <button className="btn-cancel" onClick={() => setIsEditing(true)} style={{ marginLeft: 'auto' }}>
                 Редактировать

@@ -111,6 +111,27 @@ body {
   color: #eedcc6;
 }
 
+.nav-link.active {
+  color: #eedcc6;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 2000;
+  padding: 10px 14px;
+  color: #120f10;
+  background: #eedcc6;
+  border-radius: 6px;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
 .user-profile-menu {
   display: flex;
   align-items: center;
@@ -461,6 +482,89 @@ select.form-control {
 
 .card-actions-bar { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid rgba(0,0,0,0.1); margin-top: 14px; }
 .action-time { font-size: 0.85rem; font-weight: 500; }
+.like-control { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.like-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  color: #593c35;
+  background: transparent;
+  border: 1px solid rgba(89, 60, 53, 0.28);
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
+}
+.like-button:hover:not(:disabled), .like-button.is-liked { color: #9c2735; }
+.like-button.is-liked { background: rgba(156, 39, 53, 0.08); }
+.like-button:disabled { cursor: not-allowed; opacity: 0.72; }
+.like-error { color: #9c2735; font-size: 0.8rem; }
+.pagination-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin: 28px 0;
+}
+.pagination-controls button:disabled { opacity: 0.5; cursor: not-allowed; }
+.not-found-page { max-width: 700px; margin: 10vh auto; text-align: center; }
+.not-found-page h1 { margin: 12px 0; font-family: 'Cormorant Garamond', serif; font-size: 2.5rem; }
+.not-found-page p { margin-bottom: 20px; color: #c6b7a9; }
+.book-inspiration {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  background: rgba(25, 19, 20, 0.72);
+  border: 1px solid #4a3033;
+  border-radius: 8px;
+}
+.book-inspiration h4 { color: #eedcc6; font-family: 'Cormorant Garamond', serif; font-size: 1.4rem; }
+.book-search-controls { display: flex; gap: 8px; }
+.book-search-controls .form-control { flex: 1; min-width: 0; }
+.book-search-results { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; list-style: none; }
+.book-search-results button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  color: #e5ded5;
+  text-align: left;
+  background: #21191a;
+  border: 1px solid #3d2a2d;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.book-search-results button:hover { border-color: #c89f6d; }
+.book-search-results img, .selected-book img, .inspiration-book-detail img {
+  width: 48px;
+  max-height: 72px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.book-search-results button > span { display: grid; gap: 2px; }
+.book-search-results button > span > span { color: #c6b7a9; font-size: 0.85rem; }
+.selected-book, .inspiration-book-detail { display: flex; align-items: center; gap: 12px; }
+.selected-book > div, .inspiration-book-detail > div { display: grid; gap: 3px; flex: 1; }
+.selected-book a, .inspiration-book-detail a, .book-attribution a, .sketch-inspiration-link {
+  color: #9d573c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.selected-book p, .inspiration-book-detail p { color: #c6b7a9; font-size: 0.9rem; }
+.selected-book > button { flex-shrink: 0; }
+.book-attribution { color: #9c8978; }
+.inspiration-book-detail {
+  margin: 18px 0;
+  padding: 14px;
+  background: rgba(25, 19, 20, 0.65);
+  border: 1px solid rgba(74, 48, 51, 0.7);
+  border-radius: 8px;
+}
+.inspiration-book-detail img { width: 64px; max-height: 96px; }
+.inspiration-book-detail span, .inspiration-book-detail small { color: #9c8978; }
+.sketch-inspiration-link { display: inline-block; margin: 0 0 10px; }
 
 .card-menu-wrapper { position: relative; margin-left: auto; }
 .menu-dots-btn { background: transparent; border: none; font-size: 1.5rem; cursor: pointer; padding: 0 8px; line-height: 1; opacity: 0.6; transition: opacity 0.2s; }

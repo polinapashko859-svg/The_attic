@@ -5,6 +5,7 @@ module.exports = (sequelize, DataTypes) => {
   class User extends Model {
     static associate(models) {
       User.hasMany(models.Sketch, { foreignKey: 'userId', as: 'sketches' });
+      User.hasMany(models.SketchLike, { foreignKey: 'userId', as: 'sketchLikes' });
     }
   }
   

@@ -4,6 +4,8 @@ import { fetchSketches, deleteSketch, addSketch } from '../api';
 import useDebounce from '../hooks/useDebounce'; 
 import { normalizeSketchBranch, SKETCH_BRANCHES } from '../constants/sketchBranches';
 import UserAvatar from './UserAvatar';
+import LikeButton from './LikeButton';
+import BookInspiration from './BookInspiration';
 import {
   CONTENT_MAX_LENGTH,
   CONTENT_MIN_LENGTH,
@@ -22,6 +24,8 @@ export default function SketchList({ user }) {
   const debouncedSearch = useDebounce(searchQuery, 500); 
   const [filterPaper, setFilterPaper] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -31,6 +35,7 @@ export default function SketchList({ user }) {
   const [newContent, setNewContent] = useState('');
   const [newPaper, setNewPaper] = useState('parchment');
   const [newImage, setNewImage] = useState('');
+  const [selectedBook, setSelectedBook] = useState(null);
   const [formError, setFormError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
@@ -54,11 +59,13 @@ export default function SketchList({ user }) {
       setLoading(true);
       setError(null);
       try {
-        const params = { signal: controller.signal };
-        if (debouncedSearch) params.params = { search: debouncedSearch };
-        
-        const response = await fetchSketches(params);
-        setSketches(response.data);
+        const query = { page, limit: 12, sort: sortBy };
+        if (debouncedSearch) query.search = debouncedSearch;
+        if (filterPaper !== 'all') query.paperType = filterPaper;
+
+        const response = await fetchSketches({ signal: controller.signal, params: query });
+        setSketches(response.data.items);
+        setPagination(response.data.pagination);
       } catch (err) {
         if (err.name !== 'CanceledError' && err.name !== 'AbortError') {
           setError("Сервер недоступен или произошла ошибка.");
@@ -73,7 +80,7 @@ export default function SketchList({ user }) {
     return () => {
       controller.abort();
     };
-  }, [debouncedSearch]);
+  }, [debouncedSearch, filterPaper, page, sortBy]);
 
   const showToast = (message) => {
     setToastMessage(message);
@@ -124,6 +131,7 @@ export default function SketchList({ user }) {
       paperType: newPaper,
       readingTime,
       imageUrl,
+      inspirationBook: selectedBook,
       createdAt: new Date().toISOString(),
       userId: user.id
     };
@@ -138,17 +146,20 @@ export default function SketchList({ user }) {
         content: optimisticSketch.content,
         paperType: optimisticSketch.paperType,
         readingTime: optimisticSketch.readingTime,
-        imageUrl: optimisticSketch.imageUrl
+        imageUrl: optimisticSketch.imageUrl,
+        inspirationBook: optimisticSketch.inspirationBook
       });
 
       setSketches((prev) => 
         prev.map(item => item.id === tempId ? response.data : item)
       );
+      setPage(1);
       setIsCreateOpen(false);
       setNewTitle('');
       setNewContent('');
       setNewImage('');
       setNewPaper('parchment');
+      setSelectedBook(null);
       showToast("Набросок успешно создан!");
     } catch (err) {
       setSketches((prev) => prev.filter(item => item.id !== tempId));
@@ -157,15 +168,6 @@ export default function SketchList({ user }) {
       setIsCreating(false);
     }
   };
-
-  const filteredSketches = sketches
-    .filter((sketch) => filterPaper === 'all' || normalizeSketchBranch(sketch.paperType) === filterPaper)
-    .sort((a, b) => {
-      if (sortBy === 'newest') return b.id.toString().localeCompare(a.id.toString());
-      if (sortBy === 'oldest') return a.id.toString().localeCompare(b.id.toString());
-      if (sortBy === 'readingTime') return (b.readingTime || 0) - (a.readingTime || 0);
-      return 0;
-    });
 
   return (
     <div className="sketch-manager">
@@ -223,6 +225,7 @@ export default function SketchList({ user }) {
                 placeholder="https://..."
               />
             </div>
+            <BookInspiration selectedBook={selectedBook} onSelect={setSelectedBook} />
             <div className="form-group">
               <label>Текст:</label>
               <textarea
@@ -252,7 +255,7 @@ export default function SketchList({ user }) {
           <p>Истории, мысли и воспоминания из разных уголков чердака.</p>
         </div>
         {user && (
-          <button className="btn-primary feed-create-button" onClick={() => { setFormError(''); setIsCreateOpen(true); }}>
+          <button className="btn-primary feed-create-button" onClick={() => { setFormError(''); setSelectedBook(null); setIsCreateOpen(true); }}>
             + Написать
           </button>
         )}
@@ -269,7 +272,7 @@ export default function SketchList({ user }) {
             type="button"
             className={`branch-all-button ${filterPaper === 'all' ? 'active' : ''}`}
             aria-pressed={filterPaper === 'all'}
-            onClick={() => setFilterPaper('all')}
+            onClick={() => { setFilterPaper('all'); setPage(1); }}
           >
             Все истории <span aria-hidden="true">↗</span>
           </button>
@@ -282,7 +285,7 @@ export default function SketchList({ user }) {
               className={`branch-card branch-${branch.value} ${filterPaper === branch.value ? 'active' : ''}`}
               data-index={`0${index + 1}`}
               aria-pressed={filterPaper === branch.value}
-              onClick={() => setFilterPaper(branch.value)}
+              onClick={() => { setFilterPaper(branch.value); setPage(1); }}
             >
               <span className="branch-card-top">
                 <span className="branch-card-index">ГЛАВА 0{index + 1}</span>
@@ -302,12 +305,13 @@ export default function SketchList({ user }) {
             type="text"
             className="form-control"
             placeholder="Поиск на сервере (по тексту, автору)..."
+            maxLength={100}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
           />
         </div>
         <div className="filter-group">
-          <select className="form-control" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <select className="form-control" value={sortBy} onChange={(e) => { setSortBy(e.target.value); setPage(1); }}>
             <option value="newest">Сначала новые</option>
             <option value="oldest">Сначала старые</option>
             <option value="readingTime">По времени чтения</option>
@@ -323,7 +327,7 @@ export default function SketchList({ user }) {
         </div>
       ) : (
         <div className="card-grid-pinterest">
-          {filteredSketches.map((sketch) => {
+          {sketches.map((sketch) => {
             const isOwner = user && sketch.userId === user.id;
             const canEdit = isOwner || (user && user.role === 'admin');
             const profileId = sketch.userId || sketch.user?.id;
@@ -372,6 +376,18 @@ export default function SketchList({ user }) {
                 <h2 className="sketch-title">{sketch.title}</h2>
                 <p className="sketch-content truncated-text">{sketch.content}</p>
 
+                {sketch.inspirationBook && (
+                  <a
+                    className="sketch-inspiration-link"
+                    href={sketch.inspirationBook.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    Вдохновлено книгой: {sketch.inspirationBook.title} ↗
+                  </a>
+                )}
+
                 {sketch.imageUrl && (
                   <div className="sketch-image-wrapper">
                     <img src={sketch.imageUrl} alt={sketch.title} loading="lazy" />
@@ -380,11 +396,42 @@ export default function SketchList({ user }) {
 
                 <div className="card-actions-bar">
                   <span className="action-time">⏳ {sketch.readingTime || 2} мин</span>
+                  <LikeButton
+                    key={`${sketch.id}:${sketch.likesCount}:${sketch.likedByMe}`}
+                    sketchId={sketch.id}
+                    likesCount={sketch.likesCount}
+                    likedByMe={sketch.likedByMe}
+                    user={user}
+                  />
                 </div>
               </article>
             );
           })}
+          {sketches.length === 0 && (
+            <p className="empty-message-full">По заданным условиям публикаций пока нет.</p>
+          )}
         </div>
+      )}
+      {!loading && !error && pagination && pagination.totalPages > 1 && (
+        <nav className="pagination-controls" aria-label="Страницы ленты">
+          <button
+            type="button"
+            className="btn-cancel"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Назад
+          </button>
+          <span>Страница {pagination.page} из {pagination.totalPages}</span>
+          <button
+            type="button"
+            className="btn-cancel"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Вперёд
+          </button>
+        </nav>
       )}
     </div>
   );

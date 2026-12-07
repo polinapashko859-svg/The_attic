@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Routes, Route, Link, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Link, NavLink, Navigate, useNavigate } from 'react-router-dom';
 import SketchList from './components/SketchList';
 import SketchDetail from './components/SketchDetail';
 import MessagesPage from './components/MessagesPage';
 import ProfilePage from './components/ProfilePage';
 import PublicProfilePage from './components/PublicProfilePage';
 import UserAvatar from './components/UserAvatar';
+import NotFoundPage from './components/NotFoundPage';
 import { loginUser, registerUser } from './api';
 import { clearSession, readSessionUser, saveSession } from './authStorage';
 import './index.css';
@@ -24,6 +25,7 @@ export default function App() {
 
   return (
     <div className="app-layout">
+      <a className="skip-link" href="#main-content">Перейти к содержимому</a>
       <header className="main-header">
         <div className="header-container">
           <Link to="/" className="logo">
@@ -50,11 +52,11 @@ export default function App() {
 
           <div className={`header-menu ${isMenuOpen ? 'is-open' : ''}`} id="primary-navigation">
             <nav className="header-nav">
-              <Link to="/" className="nav-link" onClick={() => setIsMenuOpen(false)}>Лента</Link>
+              <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={() => setIsMenuOpen(false)}>Лента</NavLink>
               {user && (
-                <Link to="/messages" className="nav-link" onClick={() => setIsMenuOpen(false)}>
+                <NavLink to="/messages" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={() => setIsMenuOpen(false)}>
                   Сообщения
-                </Link>
+                </NavLink>
               )}
             </nav>
 
@@ -75,7 +77,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main-content-wide">
+      <main className="main-content-wide" id="main-content">
         <Routes>
           <Route path="/" element={<SketchList user={user} />} />
           <Route path="/auth" element={user ? <Navigate to="/" /> : <AuthPage setUser={setUser} />} />
@@ -83,6 +85,7 @@ export default function App() {
           <Route path="/users/:id" element={<PublicProfilePage currentUser={user} />} />
           <Route path="/messages" element={user ? <MessagesPage user={user} /> : <Navigate to="/auth" />} />
           <Route path="/profile" element={user ? <ProfilePage onUpdated={setUser} /> : <Navigate to="/auth" />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
 

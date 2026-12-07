@@ -21,6 +21,13 @@ export const fetchSketches = (config = {}) => api.get('/sketches', config);
 export const addSketch = (sketchData) => api.post('/sketches', sketchData);
 export const updateSketch = (id, updatedData) => api.put(`/sketches/${id}`, updatedData);
 export const deleteSketch = (id) => api.delete(`/sketches/${id}`);
+export const likeSketch = (id) => api.put(`/sketches/${id}/like`);
+export const unlikeSketch = (id) => api.delete(`/sketches/${id}/like`);
+export const searchInspirationBooks = (query, config = {}) => api.get('/inspiration/books', {
+  ...config,
+  params: { ...config.params, q: query },
+  timeout: 8000,
+});
 
 export const loginUser = (credentials) => api.post('/auth/login', credentials);
 export const registerUser = (userData) => api.post('/auth/register', userData);

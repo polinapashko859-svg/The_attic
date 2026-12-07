@@ -4,6 +4,58 @@ const TITLE_MAX_LENGTH = 100;
 const CONTENT_MIN_LENGTH = 10;
 const CONTENT_MAX_LENGTH = 10000;
 const IMAGE_URL_MAX_LENGTH = 2048;
+const BOOK_KEY_PATTERN = /^\/works\/OL\d+W$/;
+
+function validateInspirationBook(book) {
+    if (book === null) return { value: null };
+    if (!book || typeof book !== 'object' || Array.isArray(book)) {
+        return { error: 'Данные книги для вдохновения имеют неверный формат.' };
+    }
+
+    const key = typeof book.key === 'string' ? book.key.trim() : '';
+    const title = typeof book.title === 'string' ? book.title.trim() : '';
+    if (!BOOK_KEY_PATTERN.test(key) || !title || title.length > 200) {
+        return { error: 'Укажите корректную книгу из Open Library.' };
+    }
+
+    if (
+        book.authors !== undefined
+        && (!Array.isArray(book.authors)
+            || book.authors.length > 3
+            || book.authors.some((author) => typeof author !== 'string' || !author.trim() || author.length > 100))
+    ) {
+        return { error: 'Список авторов книги имеет неверный формат.' };
+    }
+
+    const firstPublishYear = book.firstPublishYear === undefined || book.firstPublishYear === null
+        ? null
+        : book.firstPublishYear;
+    if (
+        firstPublishYear !== null
+        && (!Number.isSafeInteger(firstPublishYear) || firstPublishYear < 1000 || firstPublishYear > 3000)
+    ) {
+        return { error: 'Год публикации книги указан неверно.' };
+    }
+
+    const coverId = book.coverId === undefined || book.coverId === null ? null : book.coverId;
+    if (coverId !== null && (!Number.isSafeInteger(coverId) || coverId < 1)) {
+        return { error: 'Идентификатор обложки указан неверно.' };
+    }
+
+    return {
+        value: {
+            key,
+            title,
+            authors: (book.authors || []).map((author) => author.trim()),
+            firstPublishYear,
+            coverId,
+            url: `https://openlibrary.org${key}`,
+            coverUrl: coverId
+                ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg?default=false`
+                : null
+        }
+    };
+}
 
 function validateSketchInput(body, { partial = false } = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -51,6 +103,15 @@ function validateSketchInput(body, { partial = false } = {}) {
         imageUrl = null;
     }
 
+    let inspirationBook;
+    if (Object.prototype.hasOwnProperty.call(body, 'inspirationBook')) {
+        const validation = validateInspirationBook(body.inspirationBook);
+        if (validation.error) return validation;
+        inspirationBook = validation.value;
+    } else if (!partial) {
+        inspirationBook = null;
+    }
+
     const readingTime = Math.max(1, Math.ceil(content.split(/\s+/).length / 150));
 
     return {
@@ -59,6 +120,7 @@ function validateSketchInput(body, { partial = false } = {}) {
             content,
             paperType,
             imageUrl,
+            inspirationBook,
             readingTime
         }
     };

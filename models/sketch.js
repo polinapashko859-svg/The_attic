@@ -12,6 +12,7 @@ module.exports = (sequelize, DataTypes) => {
      */
     static associate(models) {
       Sketch.belongsTo(models.User, { foreignKey: 'userId', as: 'user' });
+      Sketch.hasMany(models.SketchLike, { foreignKey: 'sketchId', as: 'likes' });
     }
   }
   
@@ -22,6 +23,7 @@ module.exports = (sequelize, DataTypes) => {
     paperType: DataTypes.STRING,
     readingTime: DataTypes.INTEGER,
     imageUrl: DataTypes.STRING,
+    inspirationBook: DataTypes.JSONB,
     userId: DataTypes.INTEGER 
   }, {
     sequelize,
