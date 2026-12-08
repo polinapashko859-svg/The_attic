@@ -163,6 +163,7 @@ function DirectConversation({ contact, user }) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [connected, setConnected] = useState(false);
+  const [contactOnline, setContactOnline] = useState(null);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -173,8 +174,18 @@ function DirectConversation({ contact, user }) {
 
     const handleConnect = () => {
       setConnected(true);
+      setContactOnline(null);
       setError('');
+      socket.emit('presence:request');
       socket.emit('direct:join', { recipientId: contact.id });
+    };
+    const handlePresenceSnapshot = ({ userIds }) => {
+      if (Array.isArray(userIds)) {
+        setContactOnline(userIds.map(Number).includes(Number(contact.id)));
+      }
+    };
+    const handlePresenceChanged = ({ userId, online }) => {
+      if (Number(userId) === Number(contact.id)) setContactOnline(Boolean(online));
     };
     const handleHistory = ({ recipientId, messages: history }) => {
       if (recipientId === contact.id) {
@@ -187,10 +198,12 @@ function DirectConversation({ contact, user }) {
     const handleError = ({ message }) => setError(message);
     const handleDisconnect = () => {
       setConnected(false);
+      setContactOnline(null);
       setSending(false);
     };
     const handleConnectError = (connectionError) => {
       setConnected(false);
+      setContactOnline(null);
       setSending(false);
       setError(`Не удалось подключиться: ${connectionError.message}`);
     };
@@ -198,6 +211,8 @@ function DirectConversation({ contact, user }) {
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on('connect_error', handleConnectError);
+    socket.on('presence:snapshot', handlePresenceSnapshot);
+    socket.on('presence:changed', handlePresenceChanged);
     socket.on('direct:history', handleHistory);
     socket.on('direct:message', handleMessage);
     socket.on('direct:error', handleError);
@@ -208,6 +223,12 @@ function DirectConversation({ contact, user }) {
       socketRef.current = null;
     };
   }, [contact.id]);
+
+  const presenceLabel = !connected
+    ? 'Статус недоступен'
+    : contactOnline === null
+      ? 'Проверяем статус...'
+      : contactOnline ? 'В сети' : 'Не в сети';
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -232,8 +253,8 @@ function DirectConversation({ contact, user }) {
         <UserAvatar user={contact} />
         <div>
           <h2><Link to={`/users/${contact.id}`} className="direct-profile-link">{contact.name}</Link></h2>
-          <span className={connected ? 'connection-online' : 'connection-offline'}>
-            {connected ? 'В сети' : 'Нет соединения'}
+          <span className={contactOnline ? 'connection-online' : 'connection-offline'}>
+            {presenceLabel}
           </span>
         </div>
       </header>

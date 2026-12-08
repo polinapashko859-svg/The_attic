@@ -2,9 +2,11 @@ const jwt = require('jsonwebtoken');
 const { Sketch, User } = require('../models');
 const SketchMessage = require('../models_mongo/SketchMessage');
 const DirectMessage = require('../models_mongo/DirectMessage');
+const PresenceTracker = require('./presenceTracker');
 
 const HISTORY_LIMIT = 100;
 const MAX_MESSAGE_LENGTH = 2000;
+const AUTHENTICATED_USERS_ROOM = 'authenticated-users';
 
 const roomName = (sketchId) => `sketch:${sketchId}`;
 const directRoomName = (firstUserId, secondUserId) => {
@@ -30,6 +32,8 @@ function leaveSketchRoom(socket, io) {
 }
 
 function registerSketchDiscussion(io) {
+    const presenceTracker = new PresenceTracker();
+
     io.use(async (socket, next) => {
         const token = socket.handshake.auth && socket.handshake.auth.token;
         if (!token) {
@@ -72,6 +76,26 @@ function registerSketchDiscussion(io) {
     io.on('connection', (socket) => {
         socket.data.sketchId = null;
         socket.data.directRoom = null;
+        socket.data.presenceUserId = null;
+
+        if (socket.data.user) {
+            const userId = Number(socket.data.user.id);
+            socket.data.presenceUserId = userId;
+            socket.join(AUTHENTICATED_USERS_ROOM);
+            if (presenceTracker.connect(userId, socket.id)) {
+                io.to(AUTHENTICATED_USERS_ROOM).emit('presence:changed', {
+                    userId,
+                    online: true
+                });
+            }
+        }
+
+        socket.on('presence:request', () => {
+            if (!socket.data.presenceUserId) return;
+            socket.emit('presence:snapshot', {
+                userIds: presenceTracker.getOnlineUserIds()
+            });
+        });
 
         socket.on('sketch:join', async (payload) => {
             const sketchId = Number(payload && payload.sketchId);
@@ -239,6 +263,15 @@ function registerSketchDiscussion(io) {
 
         socket.on('disconnect', () => {
             leaveSketchRoom(socket, io);
+            if (
+                socket.data.presenceUserId
+                && presenceTracker.disconnect(socket.data.presenceUserId, socket.id)
+            ) {
+                io.to(AUTHENTICATED_USERS_ROOM).emit('presence:changed', {
+                    userId: socket.data.presenceUserId,
+                    online: false
+                });
+            }
         });
     });
 }

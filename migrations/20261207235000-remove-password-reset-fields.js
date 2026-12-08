@@ -1,0 +1,19 @@
+'use strict';
+/** @type {import('sequelize-cli').Migration} */
+module.exports = {
+  async up(queryInterface) {
+    await queryInterface.removeColumn('Users', 'passwordResetExpiresAt');
+    await queryInterface.removeColumn('Users', 'passwordResetTokenHash');
+  },
+
+  async down(queryInterface, Sequelize) {
+    await queryInterface.addColumn('Users', 'passwordResetTokenHash', {
+      type: Sequelize.STRING,
+      allowNull: true
+    });
+    await queryInterface.addColumn('Users', 'passwordResetExpiresAt', {
+      type: Sequelize.DATE,
+      allowNull: true
+    });
+  }
+};

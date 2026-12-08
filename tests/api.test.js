@@ -179,9 +179,13 @@ describe('REST API', () => {
     });
 
     it('returns a JSON 404 for unknown API routes', async () => {
-        const response = await request(app).get('/route-that-does-not-exist');
-        assert.equal(response.status, 404);
-        assert.equal(typeof response.body.error, 'string');
+        const unknownRoute = await request(app).get('/route-that-does-not-exist');
+        const removedRecoveryRoute = await request(app).post('/auth/forgot-password');
+        const removedResetRoute = await request(app).post('/auth/reset-password');
+        assert.equal(unknownRoute.status, 404);
+        assert.equal(typeof unknownRoute.body.error, 'string');
+        assert.equal(removedRecoveryRoute.status, 404);
+        assert.equal(removedResetRoute.status, 404);
     });
 
     it('allows the configured browser origin and rejects other origins', async () => {
