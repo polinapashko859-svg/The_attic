@@ -41,7 +41,9 @@
 
             <div class="form-group">
                 <label>Время чтения</label>
-                <span class="form-control" id="readingEstimate" aria-live="polite">Около 1 мин. чтения</span>
+                <span class="form-control" id="readingEstimate"
+                      data-reading-speed="<%= readingSpeedWpm %>"
+                      aria-live="polite">Около 1 мин. чтения</span>
                 <span class="field-hint">Рассчитывается автоматически по тексту публикации</span>
             </div>
         </div>
@@ -82,7 +84,7 @@
 <script>
     const readingContent = document.getElementById('content');
     const readingEstimate = document.getElementById('readingEstimate');
-    const readingSpeed = <%= readingSpeedWpm %>;
+    const readingSpeed = Number(readingEstimate.dataset.readingSpeed);
     const paperTypeSelect = document.getElementById('paperType');
     const paperPreview = document.getElementById('paperPreview');
     const paperPreviewTitle = document.getElementById('paperPreviewTitle');

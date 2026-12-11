@@ -11,11 +11,13 @@ module.exports = (sequelize, DataTypes) => {
   Comment.init({
     author: {
       type: DataTypes.STRING(30),
-      allowNull: false
+      allowNull: false,
+      validate: { len: [2, 30] }
     },
     text: {
       type: DataTypes.STRING(500),
-      allowNull: false
+      allowNull: false,
+      validate: { len: [1, 500] }
     },
     sketchId: {
       type: DataTypes.INTEGER,

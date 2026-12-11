@@ -14,10 +14,26 @@ module.exports = (sequelize, DataTypes) => {
     }
   }
   Sketch.init({
-    title: DataTypes.STRING,
-    content: DataTypes.TEXT,
-    author: DataTypes.STRING,
-    paperType: DataTypes.STRING,
+    title: {
+      type: DataTypes.STRING(50),
+      allowNull: false,
+      validate: { len: [3, 50] }
+    },
+    content: {
+      type: DataTypes.STRING(500),
+      allowNull: false,
+      validate: { len: [5, 500] }
+    },
+    author: {
+      type: DataTypes.STRING(30),
+      allowNull: false,
+      validate: { len: [2, 30] }
+    },
+    paperType: {
+      type: DataTypes.STRING(30),
+      allowNull: false,
+      validate: { len: [1, 30] }
+    },
     imageUrl: DataTypes.STRING(2048),
     readingTime: DataTypes.INTEGER,
     warmth: {

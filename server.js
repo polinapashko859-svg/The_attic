@@ -7,6 +7,7 @@ const { sequelize, Sketch, Comment, Message } = require('./models');
 const sketchRoutes = require('./routes/sketchRoutes');
 const authRoutes = require('./routes/auth');
 const createApiRouter = require('./routes/api');
+const createCommentHandler = require('./controllers/commentController');
 const requestLogger = require('./middleware/logger');
 const authSimulation = require('./middleware/authSim');
 const limits = require('./config/limits.json');
@@ -119,8 +120,11 @@ app.post('/add', async (req, res, next) => {
         return next(error);
     }
 
-    const { title, author, paperType, content } = req.body;
-    const imageUrl = typeof req.body.imageUrl === 'string' ? req.body.imageUrl.trim() : '';
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const { title, author, paperType, content } = body;
+    const imageUrl = typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '';
     const formData = {
         title: typeof title === 'string' ? title.trim() : '',
         author: typeof author === 'string' ? author.trim() : '',
@@ -179,8 +183,12 @@ app.post('/add', async (req, res, next) => {
 });
 
 app.get('/item/:id', async (req, res, next) => {
+    if (!/^[1-9]\d*$/.test(req.params.id)) {
+        return next();
+    }
+
     try {
-        const item = await Sketch.findByPk(req.params.id, {
+        const item = await Sketch.findByPk(Number(req.params.id), {
             include: [{
                 model: Comment,
                 as: 'comments',
@@ -201,40 +209,14 @@ app.get('/item/:id', async (req, res, next) => {
     }
 });
 
-app.post('/item/:id/comment', async (req, res, next) => {
-    const author = typeof req.body.commentAuthor === 'string' ? req.body.commentAuthor.trim() : '';
-    const text = typeof req.body.commentText === 'string' ? req.body.commentText.trim() : '';
-    const authorError = validateText(author, limits.commentAuthor);
-    const textError = validateText(text, limits.commentText);
-
-    try {
-        const item = await Sketch.findByPk(req.params.id, {
-            include: [{
-                model: Comment,
-                as: 'comments',
-                separate: true,
-                order: [['createdAt', 'DESC']]
-            }]
-        });
-        if (!item) {
-            return next();
-        }
-
-        if (authorError || textError) {
-            return res.status(400).render('item', {
-                title: `${item.title} — The Attic`,
-                item: withDisplayData(item),
-                commentError: authorError || textError,
-                commentDraft: { author, text }
-            });
-        }
-
-        await Comment.create({ author, text, sketchId: item.id });
-        res.redirect(`/item/${item.id}#comments`);
-    } catch (error) {
-        next(error);
-    }
-});
+app.post('/item/:id/comment', createCommentHandler({
+    sequelize,
+    Sketch,
+    Comment,
+    limits,
+    validateText,
+    withDisplayData
+}));
 
 app.get('/messages', async (req, res, next) => {
     try {
@@ -263,8 +245,11 @@ app.get('/messages', async (req, res, next) => {
 });
 
 app.post('/messages/send', async (req, res, next) => {
-    const toUser = typeof req.body.toUser === 'string' ? req.body.toUser.trim() : '';
-    const messageText = typeof req.body.messageText === 'string' ? req.body.messageText.trim() : '';
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const toUser = typeof body.toUser === 'string' ? body.toUser.trim() : '';
+    const messageText = typeof body.messageText === 'string' ? body.messageText.trim() : '';
     const userError = validateText(toUser, limits.messageUser);
     const messageError = validateText(messageText, limits.messageText);
 
@@ -291,9 +276,16 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
+    const databaseCode = err.original && err.original.code;
     const statusCode = Number.isInteger(err.status) && err.status >= 400 && err.status < 500
         ? err.status
-        : 500;
+        : err.name === 'SequelizeValidationError' || ['22001', '23502', '23514'].includes(databaseCode)
+            ? 400
+            : err.name === 'SequelizeUniqueConstraintError' || databaseCode === '23505'
+                ? 409
+                : err.name === 'SequelizeForeignKeyConstraintError' || databaseCode === '23503'
+                    ? 404
+                    : 500;
     console.error(`💥 [ERROR ${statusCode}]: ${err.message}`);
     console.error(err.stack);
 
@@ -301,17 +293,25 @@ app.use((err, req, res, next) => {
         return next(err);
     }
 
-    if (req.path.startsWith('/api/v1')) {
+    if (req.path.startsWith('/api/v1') || req.path.startsWith('/sketches')) {
         const code = statusCode === 413
             ? 'PAYLOAD_TOO_LARGE'
             : statusCode === 400
-                ? 'INVALID_REQUEST'
-                : 'INTERNAL_SERVER_ERROR';
+                ? 'VALIDATION_ERROR'
+                : statusCode === 404
+                    ? 'NOT_FOUND'
+                    : statusCode === 409
+                        ? 'CONFLICT'
+                        : 'INTERNAL_SERVER_ERROR';
         const message = statusCode === 413
             ? 'Тело запроса слишком большое.'
             : statusCode === 400
-                ? 'Некорректный JSON или параметры запроса.'
-                : 'Внутренняя ошибка сервера.';
+                ? 'Некорректный запрос или ограничения данных не выполнены.'
+                : statusCode === 404
+                    ? 'Связанный ресурс не найден.'
+                    : statusCode === 409
+                        ? 'Запрос конфликтует с существующими данными.'
+                        : 'Внутренняя ошибка сервера.';
         return res.status(statusCode).json({ error: { code, message } });
     }
 

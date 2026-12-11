@@ -1,10 +1,14 @@
-const { Sketch } = require('../models');
+const { sequelize, Sketch } = require('../models');
 const limits = require('../config/limits.json');
+
+const editableFields = ['title', 'content', 'author', 'paperType', 'imageUrl'];
 
 const calculateReadingTime = (content) => {
     const wordCount = (content.match(/[\p{L}\p{N}]+/gu) || []).length;
     return Math.max(1, Math.ceil(wordCount / limits.readingSpeedWpm));
 };
+
+const parseId = (value) => (/^[1-9]\d*$/.test(value) ? Number(value) : null);
 
 const validateSketch = ({ title, content, author, paperType, imageUrl }) => {
     for (const [value, rule] of [
@@ -12,7 +16,8 @@ const validateSketch = ({ title, content, author, paperType, imageUrl }) => {
         [content, limits.content],
         [author, limits.author]
     ]) {
-        if (typeof value !== 'string' || value.trim().length < rule.minLength || value.trim().length > rule.maxLength) {
+        if (typeof value !== 'string' || value.trim().length < rule.minLength ||
+            value.trim().length > rule.maxLength) {
             return rule.errorMessage;
         }
     }
@@ -22,7 +27,7 @@ const validateSketch = ({ title, content, author, paperType, imageUrl }) => {
     }
 
     if (imageUrl !== undefined && imageUrl !== null && imageUrl !== '') {
-        if (typeof imageUrl !== 'string' || imageUrl.length > limits.imageUrl.maxLength) {
+        if (typeof imageUrl !== 'string' || imageUrl.trim().length > limits.imageUrl.maxLength) {
             return limits.imageUrl.errorMessage;
         }
         try {
@@ -37,93 +42,168 @@ const validateSketch = ({ title, content, author, paperType, imageUrl }) => {
     return null;
 };
 
+const getInput = (body, existing = {}) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return { error: 'Тело запроса должно быть JSON-объектом.' };
+    }
+    const unknownField = Object.keys(body).find((field) => !editableFields.includes(field));
+    if (unknownField) {
+        return { error: `Поле "${unknownField}" не поддерживается.` };
+    }
+
+    const input = {
+        title: body.title === undefined ? existing.title : body.title,
+        content: body.content === undefined ? existing.content : body.content,
+        author: body.author === undefined ? existing.author : body.author,
+        paperType: body.paperType === undefined ? existing.paperType : body.paperType,
+        imageUrl: body.imageUrl === undefined
+            ? Object.prototype.hasOwnProperty.call(existing, 'imageUrl') ? existing.imageUrl : null
+            : body.imageUrl
+    };
+    const validationError = validateSketch(input);
+    if (validationError) {
+        return { error: validationError };
+    }
+
+    input.title = input.title.trim();
+    input.content = input.content.trim();
+    input.author = input.author.trim();
+    if (typeof input.imageUrl === 'string') {
+        input.imageUrl = input.imageUrl.trim() || null;
+    }
+    return { value: input };
+};
+
+const missingSketch = (res) => res.status(404).json({
+    error: {
+        code: 'NOT_FOUND',
+        message: 'Набросок не найден в архивах чердака.'
+    }
+});
+
 exports.getAllSketches = async (req, res, next) => {
     try {
         const sketches = await Sketch.findAll({
             order: [['id', 'ASC']]
         });
-        res.json(sketches);
-    } catch (err) {
-        next(err);
+        return res.json(sketches);
+    } catch (error) {
+        return next(error);
     }
 };
 
 exports.getSketchById = async (req, res, next) => {
+    const id = parseId(req.params.id);
+    if (id === null) {
+        return missingSketch(res);
+    }
+
     try {
-        const sketch = await Sketch.findByPk(req.params.id);
+        const sketch = await Sketch.findByPk(id);
         if (!sketch) {
-            return res.status(404).json({ error: "Набросок не найден в архивах чердака." });
+            return missingSketch(res);
         }
-        res.json(sketch);
-    } catch (err) {
-        next(err);
+        return res.json(sketch);
+    } catch (error) {
+        return next(error);
     }
 };
 
 exports.createSketch = async (req, res, next) => {
+    const input = getInput(req.body);
+    if (input.error) {
+        return res.status(400).json({ error: input.error });
+    }
+
     try {
-        const { title, content, author, paperType } = req.body;
-        const imageUrl = typeof req.body.imageUrl === 'string' ? req.body.imageUrl.trim() : null;
-        const validationError = validateSketch({ title, content, author, paperType, imageUrl });
-        if (validationError) {
-            return res.status(400).json({ error: validationError });
-        }
-
         const newSketch = await Sketch.create({
-            title: title.trim(),
-            content: content.trim(),
-            author: author.trim(),
-            paperType,
-            imageUrl,
+            ...input.value,
             warmth: 1,
-            readingTime: calculateReadingTime(content.trim())
+            readingTime: calculateReadingTime(input.value.content)
         });
-
-        res.status(201).json(newSketch);
-    } catch (err) {
-        next(err);
+        return res.status(201).json(newSketch);
+    } catch (error) {
+        return next(error);
     }
 };
 
 exports.updateSketch = async (req, res, next) => {
+    return updateSketch(req, res, next, false);
+};
+
+exports.patchSketch = async (req, res, next) => {
+    if (!req.body || typeof req.body !== 'object' ||
+        Array.isArray(req.body) || Object.keys(req.body).length === 0) {
+        return res.status(400).json({ error: 'Передайте хотя бы одно поле для обновления.' });
+    }
+    return updateSketch(req, res, next, true);
+};
+
+const updateSketch = async (req, res, next, partial) => {
+    const id = parseId(req.params.id);
+    if (id === null) {
+        return missingSketch(res);
+    }
+
     try {
-        const { title, content, author, paperType } = req.body;
-        const imageUrl = typeof req.body.imageUrl === 'string' ? req.body.imageUrl.trim() : null;
-        const validationError = validateSketch({ title, content, author, paperType, imageUrl });
-        if (validationError) {
-            return res.status(400).json({ error: validationError });
-        }
+        const updated = await sequelize.transaction(async (transaction) => {
+            const sketch = await Sketch.findByPk(id, {
+                transaction,
+                lock: transaction.LOCK.UPDATE
+            });
+            if (!sketch) {
+                return null;
+            }
 
-        const sketch = await Sketch.findByPk(req.params.id);
-        if (!sketch) {
-            return res.status(404).json({ error: "Не удается обновить: набросок не найден." });
-        }
+            const input = getInput(req.body, partial ? sketch.get({ plain: true }) : {});
+            if (input.error) {
+                return { validationError: input.error };
+            }
 
-        await sketch.update({
-            title: title.trim(),
-            content: content.trim(),
-            author: author.trim(),
-            paperType,
-            imageUrl,
-            readingTime: calculateReadingTime(content.trim())
+            await sketch.update({
+                ...input.value,
+                readingTime: calculateReadingTime(input.value.content)
+            }, { transaction });
+            return { sketch };
         });
 
-        res.json(sketch);
-    } catch (err) {
-        next(err);
+        if (updated === null) {
+            return missingSketch(res);
+        }
+        if (updated.validationError) {
+            return res.status(400).json({ error: updated.validationError });
+        }
+        return res.json(updated.sketch);
+    } catch (error) {
+        return next(error);
     }
 };
 
 exports.deleteSketch = async (req, res, next) => {
-    try {
-        const sketch = await Sketch.findByPk(req.params.id);
-        if (!sketch) {
-            return res.status(404).json({ error: "Не удается удалить: набросок не найден." });
-        }
+    const id = parseId(req.params.id);
+    if (id === null) {
+        return missingSketch(res);
+    }
 
-        await sketch.destroy();
-        res.json({ message: "Набросок успешно удален из архива чердака.", sketch });
-    } catch (err) {
-        next(err);
+    try {
+        const deleted = await sequelize.transaction(async (transaction) => {
+            const sketch = await Sketch.findByPk(id, {
+                transaction,
+                lock: transaction.LOCK.UPDATE
+            });
+            if (!sketch) {
+                return false;
+            }
+
+            await sketch.destroy({ transaction });
+            return true;
+        });
+
+        if (!deleted) {
+            return missingSketch(res);
+        }
+        return res.status(204).end();
+    } catch (error) {
+        return next(error);
     }
 };

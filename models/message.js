@@ -7,15 +7,18 @@ module.exports = (sequelize, DataTypes) => {
   Message.init({
     fromUser: {
       type: DataTypes.STRING(30),
-      allowNull: false
+      allowNull: false,
+      validate: { len: [1, 30] }
     },
     toUser: {
       type: DataTypes.STRING(30),
-      allowNull: false
+      allowNull: false,
+      validate: { len: [1, 30] }
     },
     messageText: {
       type: DataTypes.STRING(1000),
-      allowNull: false
+      allowNull: false,
+      validate: { len: [1, 1000] }
     }
   }, {
     sequelize,
