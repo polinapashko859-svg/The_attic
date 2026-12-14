@@ -102,4 +102,4 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Откройте `http://localhost`. При нестандартном URL/порту фронтенда задайте `DOCKER_CLIENT_URL` в `.env`. Compose предназначен для локального запуска, а не для бесплатного публичного хостинга.
+Откройте `http://localhost`. При нестандартном URL/порту фронтенда задайте `DOCKER_CLIENT_URL` в `.env`. Запросы браузера к API и Socket.IO идут через Nginx на том же origin, поэтому приложение также работает за временным Cloudflare Quick Tunnel; backend не должен получать внешний `Origin` напрямую. Compose предназначен для локального запуска, а не для бесплатного публичного хостинга.

@@ -193,7 +193,7 @@ exports.deleteSketch = async (req, res, next) => {
         if (!sketch) {
             return res.status(404).json({ error: 'Публикация не найдена.' });
         }
-        if (sketch.userId !== req.user.id && req.user.role !== 'admin') {
+        if (Number(sketch.userId) !== Number(req.user.id) && req.user.role !== 'admin') {
             return res.status(403).json({ error: 'Вы можете удалять только свои публикации.' });
         }
 

@@ -28,6 +28,8 @@ export default function SketchList({ user }) {
   const [pagination, setPagination] = useState(null);
   
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
   
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -88,19 +90,20 @@ export default function SketchList({ user }) {
   };
 
   const confirmDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || isDeleting) return;
     const sketchToDelete = deleteTarget;
-    setDeleteTarget(null);
-    setOpenMenuId(null);
-
-    setSketches((prev) => prev.filter((item) => item.id !== sketchToDelete.id));
-
+    setIsDeleting(true);
+    setDeleteError('');
     try {
       await deleteSketch(sketchToDelete.id);
+      setSketches((prev) => prev.filter((item) => String(item.id) !== String(sketchToDelete.id)));
+      setDeleteTarget(null);
+      setOpenMenuId(null);
       showToast("Набросок удален");
-    } catch {
-      setSketches((prev) => [sketchToDelete, ...prev]);
-      showToast("Ошибка удаления. Набросок восстановлен.");
+    } catch (requestError) {
+      setDeleteError(requestError.response?.data?.error || "Не удалось удалить публикацию. Попробуйте ещё раз.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -175,12 +178,17 @@ export default function SketchList({ user }) {
 
       {deleteTarget && (
         <div className="modal-overlay">
-          <div className="modal-content">
-            <h3>Удалить набросок?</h3>
+          <div className="modal-content" role="alertdialog" aria-modal="true" aria-labelledby="delete-sketch-title">
+            <h3 id="delete-sketch-title">Удалить набросок?</h3>
             <p>Вы уверены, что хотите навсегда удалить "{deleteTarget.title}"?</p>
+            {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             <div className="modal-actions">
-              <button className="btn-primary" onClick={confirmDelete} style={{ background: '#731924' }}>Удалить</button>
-              <button className="btn-cancel" onClick={() => setDeleteTarget(null)}>Отмена</button>
+              <button type="button" className="btn-primary" onClick={confirmDelete} disabled={isDeleting} style={{ background: '#731924' }}>
+                {isDeleting ? 'Удаляем...' : 'Удалить'}
+              </button>
+              <button type="button" className="btn-cancel" onClick={() => { setDeleteTarget(null); setDeleteError(''); }} disabled={isDeleting}>
+                Отмена
+              </button>
             </div>
           </div>
         </div>
@@ -328,7 +336,7 @@ export default function SketchList({ user }) {
       ) : (
         <div className="card-grid-pinterest">
           {sketches.map((sketch) => {
-            const isOwner = user && sketch.userId === user.id;
+            const isOwner = user && String(sketch.userId) === String(user.id);
             const canEdit = isOwner || (user && user.role === 'admin');
             const profileId = sketch.userId || sketch.user?.id;
             const author = sketch.user?.name || sketch.author || 'Аноним';
@@ -336,7 +344,7 @@ export default function SketchList({ user }) {
             return (
               <article 
                 key={sketch.id} 
-                className={`sketch-card paper-card-${normalizeSketchBranch(sketch.paperType)}`}
+                className={`sketch-card paper-card-${normalizeSketchBranch(sketch.paperType)}${openMenuId === sketch.id ? ' is-menu-open' : ''}`}
                 onClick={() => !sketch.id.toString().startsWith('temp-') && navigate(`/sketch/${sketch.id}`)}
               >
                 <div className="card-header-user" onClick={(e) => e.stopPropagation()}>
@@ -360,7 +368,7 @@ export default function SketchList({ user }) {
                   
                   {canEdit && !sketch.id.toString().startsWith('temp-') && (
                     <div className="card-menu-wrapper" ref={openMenuId === sketch.id ? menuRef : null}>
-                      <button type="button" className="menu-dots-btn" onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === sketch.id ? null : sketch.id); }}>
+                      <button type="button" className="menu-dots-btn" aria-label={`Действия для публикации ${sketch.title}`} onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === sketch.id ? null : sketch.id); }}>
                         ⋮
                       </button>
                       {openMenuId === sketch.id && (
