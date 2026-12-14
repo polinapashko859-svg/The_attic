@@ -1,8 +1,12 @@
-<%- include('partials/header', { title: 'Новый набросок — The Attic' }) %>
+<%- include('partials/header', { title: typeof title !== 'undefined' ? title : 'Новый набросок — The Attic' }) %>
 
 <div style="max-width: 680px; margin: 0 auto;">
-    <h1 class="page-title" style="font-size: 2.8rem;">Новая публикация</h1>
+    <h1 class="page-title" style="font-size: 2.8rem;"><%= typeof pageHeading !== 'undefined' ? pageHeading : 'Новая публикация' %></h1>
     <p class="page-subtitle">Поделитесь мыслью, заметкой или архивной находкой с лентой.</p>
+
+    <% if (typeof canManageSketches !== 'undefined' && canManageSketches && typeof pageHeading !== 'undefined') { %>
+        <p class="field-hint">Локальный учебный режим: управление публикациями доступно только с этого компьютера.</p>
+    <% } %>
 
     <% if (typeof error !== 'undefined' && error) { %>
         <div class="custom-alert-error">
@@ -11,7 +15,14 @@
         </div>
     <% } %>
 
-    <form action="/add" method="POST" class="form-card">
+    <form action="<%= typeof formAction !== 'undefined' ? formAction : '/add' %>" method="POST" class="form-card">
+        <% if (typeof formAction !== 'undefined') { %>
+            <input type="hidden" name="originalTitle" value="<%= originalSnapshot.title %>">
+            <input type="hidden" name="originalAuthor" value="<%= originalSnapshot.author %>">
+            <input type="hidden" name="originalContent" value="<%= originalSnapshot.content %>">
+            <input type="hidden" name="originalPaperType" value="<%= originalSnapshot.paperType %>">
+            <input type="hidden" name="originalImageUrl" value="<%= originalSnapshot.imageUrl %>">
+        <% } %>
         
         <div class="form-group">
             <label for="title">Заголовок публикации <span class="required-star">*</span></label>
@@ -32,10 +43,10 @@
             <div class="form-group">
                 <label for="paperType">Фактура бумаги:</label>
                 <select id="paperType" name="paperType" class="form-control">
-                    <option value="parchment">📜 Пергамент (золотистый)</option>
-                    <option value="kraft">📦 Крафт (древесный)</option>
-                    <option value="linen">🧵 Лён (пепельно-серый)</option>
-                    <option value="pressed-flower">🌸 Сухоцвет (пыльная роза)</option>
+                    <option value="parchment" <%= formData.paperType === 'parchment' ? 'selected' : '' %>>📜 Пергамент (золотистый)</option>
+                    <option value="kraft" <%= formData.paperType === 'kraft' ? 'selected' : '' %>>📦 Крафт (древесный)</option>
+                    <option value="linen" <%= formData.paperType === 'linen' ? 'selected' : '' %>>🧵 Лён (пепельно-серый)</option>
+                    <option value="pressed-flower" <%= formData.paperType === 'pressed-flower' ? 'selected' : '' %>>🌸 Сухоцвет (пыльная роза)</option>
                 </select>
             </div>
 
@@ -74,9 +85,9 @@
         <div class="form-actions">
             <button type="submit" class="btn-primary">
                 <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-                Опубликовать
+                <%= typeof submitLabel !== 'undefined' ? submitLabel : 'Опубликовать' %>
             </button>
-            <a href="/" class="btn-cancel">Отмена</a>
+            <a href="<%= typeof cancelUrl !== 'undefined' ? cancelUrl : '/' %>" class="btn-cancel">Отмена</a>
         </div>
     </form>
 </div>
@@ -103,11 +114,14 @@
         paperPreviewDescription.textContent = description;
     });
 
-    readingContent.addEventListener('input', () => {
+    const updateReadingEstimate = () => {
         const words = readingContent.value.trim().match(/[\p{L}\p{N}]+/gu) || [];
         const minutes = Math.max(1, Math.ceil(words.length / readingSpeed));
         readingEstimate.textContent = `Около ${minutes} мин. чтения`;
-    });
+    };
+
+    readingContent.addEventListener('input', updateReadingEstimate);
+    updateReadingEstimate();
 </script>
 
 <%- include('partials/footer') %>

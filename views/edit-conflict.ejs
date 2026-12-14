@@ -1,0 +1,89 @@
+<%- include('partials/header', { title }) %>
+
+<section class="edit-conflict-page">
+    <h1 class="page-title">Запись изменилась в другом окне</h1>
+    <p class="page-subtitle">
+        Пока вы редактировали публикацию, другой клиент сохранил изменения.
+        Ваши изменения не были записаны. Сравните значения и выберите, что сделать.
+    </p>
+
+    <% if (fields.length) { %>
+        <div class="table-scroll">
+            <table class="conflict-table">
+                <thead>
+                    <tr>
+                        <th>Поле</th>
+                        <th>Было при открытии</th>
+                        <th>Сейчас в записи</th>
+                        <th>Ваш вариант</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% fields.forEach(field => { %>
+                        <tr>
+                            <th scope="row"><%= field.label %></th>
+                            <td><%= field.original %></td>
+                            <td><%= field.current %></td>
+                            <td><%= field.draft %></td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+    <% } else { %>
+        <p>Поля публикации изменились после последней проверки.</p>
+    <% } %>
+
+    <p class="conflict-note">
+        «Создать копию» сохранит ваш вариант отдельной публикацией.
+        «Перезаписать» заменит актуальные поля этой записи вашим вариантом.
+        «Сохранить только мои изменения» применит ваши непересекающиеся изменения,
+        сохранив изменения другого пользователя.
+    </p>
+
+    <% if (mergeConflictLabels.length) { %>
+        <p class="custom-alert-error" role="alert">
+            Одно и то же поле изменили оба пользователя:
+            <%= mergeConflictLabels.join(', ') %>. При безопасном сохранении эти поля
+            останутся как сейчас в записи; ваши изменения в остальных полях будут сохранены.
+        </p>
+    <% } %>
+
+    <div class="conflict-actions">
+        <form action="/item/<%= id %>/conflict/copy" method="POST">
+            <% Object.entries(draft).forEach(([field, value]) => { %>
+                <input type="hidden" name="<%= field %>" value="<%= value == null ? '' : value %>">
+            <% }) %>
+            <button type="submit" class="btn-secondary">Создать копию с моими изменениями</button>
+        </form>
+
+        <form action="/item/<%= id %>/conflict/merge" method="POST">
+            <% Object.entries(draft).forEach(([field, value]) => { %>
+                <input type="hidden" name="<%= field %>" value="<%= value == null ? '' : value %>">
+            <% }) %>
+            <input type="hidden" name="originalTitle" value="<%= mergeSnapshot.title %>">
+            <input type="hidden" name="originalAuthor" value="<%= mergeSnapshot.author %>">
+            <input type="hidden" name="originalContent" value="<%= mergeSnapshot.content %>">
+            <input type="hidden" name="originalPaperType" value="<%= mergeSnapshot.paperType %>">
+            <input type="hidden" name="originalImageUrl" value="<%= mergeSnapshot.imageUrl %>">
+            <button type="submit" class="btn-primary">Сохранить только мои изменения</button>
+        </form>
+
+        <form action="/item/<%= id %>/conflict/overwrite" method="POST"
+              onsubmit="return confirm('Перезаписать текущую публикацию вашим вариантом?')">
+            <% Object.entries(draft).forEach(([field, value]) => { %>
+                <input type="hidden" name="<%= field %>" value="<%= value == null ? '' : value %>">
+            <% }) %>
+            <input type="hidden" name="originalTitle" value="<%= currentSnapshot.title %>">
+            <input type="hidden" name="originalAuthor" value="<%= currentSnapshot.author %>">
+            <input type="hidden" name="originalContent" value="<%= currentSnapshot.content %>">
+            <input type="hidden" name="originalPaperType" value="<%= currentSnapshot.paperType %>">
+            <input type="hidden" name="originalImageUrl" value="<%= currentSnapshot.imageUrl %>">
+            <button type="submit" class="btn-danger">Перезаписать текущую запись</button>
+        </form>
+
+        <a href="/item/<%= id %>" class="btn-cancel">Отказаться и открыть актуальную запись</a>
+    </div>
+</section>
+
+<%- include('partials/footer') %>

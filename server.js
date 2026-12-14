@@ -7,9 +7,12 @@ const { sequelize, Sketch, Comment, Message } = require('./models');
 const sketchRoutes = require('./routes/sketchRoutes');
 const authRoutes = require('./routes/auth');
 const createApiRouter = require('./routes/api');
+const sketchCrudController = require('./controllers/sketchController');
+const createSketchPageController = require('./controllers/sketchPageController');
 const createCommentHandler = require('./controllers/commentController');
 const requestLogger = require('./middleware/logger');
 const authSimulation = require('./middleware/authSim');
+const { isLocalDemoRequest, localDemoOnly } = require('./middleware/localDemoOnly');
 const limits = require('./config/limits.json');
 
 const app = express();
@@ -31,12 +34,21 @@ app.use(requestLogger);
 app.use(authSimulation);
 app.use((req, res, next) => {
     res.locals.currentPath = req.path;
+    res.locals.canManageSketches = isLocalDemoRequest(req);
     next();
 });
 
 app.use('/auth', authRoutes);
 app.use('/sketches', sketchRoutes);
 app.use('/api/v1', createApiRouter());
+
+const sketchPageController = createSketchPageController({
+    sequelize,
+    Sketch,
+    limits,
+    validateSketchInput: sketchCrudController.validateSketchInput,
+    calculateReadingTime: sketchCrudController.calculateReadingTime
+});
 
 const countWords = (text) => (text.match(/[\p{L}\p{N}]+/gu) || []).length;
 
@@ -182,6 +194,13 @@ app.post('/add', async (req, res, next) => {
     }
 });
 
+app.get('/item/:id/edit', localDemoOnly, sketchPageController.editForm);
+app.post('/item/:id/edit', localDemoOnly, sketchPageController.updateFromForm);
+app.post('/item/:id/conflict/copy', localDemoOnly, sketchPageController.copyConflict);
+app.post('/item/:id/conflict/merge', localDemoOnly, sketchPageController.mergeConflict);
+app.post('/item/:id/conflict/overwrite', localDemoOnly, sketchPageController.overwriteConflict);
+app.post('/item/:id/delete', localDemoOnly, sketchPageController.deleteFromPage);
+
 app.get('/item/:id', async (req, res, next) => {
     if (!/^[1-9]\d*$/.test(req.params.id)) {
         return next();
@@ -200,9 +219,38 @@ app.get('/item/:id', async (req, res, next) => {
             return next();
         }
 
+        const mergeFieldLabels = {
+            title: 'заголовок',
+            author: 'автор',
+            content: 'текст',
+            paperType: 'фактура бумаги',
+            imageUrl: 'ссылка на изображение'
+        };
+        const skippedFields = typeof req.query.skipped === 'string'
+            ? req.query.skipped.split(',').filter((field) =>
+                Object.prototype.hasOwnProperty.call(mergeFieldLabels, field)
+            )
+            : [];
+        const appliedCount = typeof req.query.applied === 'string' && /^\d+$/.test(req.query.applied)
+            ? Number(req.query.applied)
+            : null;
+        let mergeNotice = null;
+        if (req.query.merged === '1') {
+            if (skippedFields.length && appliedCount === 0) {
+                mergeNotice = `Изменения не объединены: поле ${skippedFields.map((field) => mergeFieldLabels[field]).join(', ')} изменили оба пользователя. В записи оставлено актуальное значение.`;
+            } else if (skippedFields.length) {
+                mergeNotice = `Ваши изменения в остальных полях сохранены. Поля ${skippedFields.map((field) => mergeFieldLabels[field]).join(', ')} изменили оба пользователя и оставлены без изменений.`;
+            } else if (appliedCount === 0) {
+                mergeNotice = 'Новых изменений для сохранения не было.';
+            } else {
+                mergeNotice = 'Ваши изменения сохранены без перезаписи изменений другого пользователя.';
+            }
+        }
+
         res.render('item', {
             title: `${item.title} — The Attic`,
-            item: withDisplayData(item)
+            item: withDisplayData(item),
+            mergeNotice
         });
     } catch (error) {
         next(error);

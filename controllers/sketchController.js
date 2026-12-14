@@ -207,3 +207,6 @@ exports.deleteSketch = async (req, res, next) => {
         return next(error);
     }
 };
+
+exports.validateSketchInput = getInput;
+exports.calculateReadingTime = calculateReadingTime;

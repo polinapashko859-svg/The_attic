@@ -1,6 +1,10 @@
 <%- include('partials/header', { title: item.title + ' — The Attic' }) %>
 
 <div style="max-width: 760px; margin: 0 auto;">
+    <% if (typeof mergeNotice !== 'undefined' && mergeNotice) { %>
+        <div class="custom-alert-success" role="status"><%= mergeNotice %></div>
+    <% } %>
+
     <article class="sketch-card item-detail-card paper-card-<%= item.paperTypeClass %>">
         
         <div class="card-header-user">
@@ -45,6 +49,14 @@
                 <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 Написать <%= item.author %>
             </a>
+
+            <% if (canManageSketches) { %>
+                <a href="/item/<%= item.id %>/edit" class="btn-secondary">Редактировать</a>
+                <form action="/item/<%= item.id %>/delete" method="POST"
+                      onsubmit="return confirm('Удалить публикацию и все её комментарии?')">
+                    <button type="submit" class="btn-danger">Удалить</button>
+                </form>
+            <% } %>
         </div>
 
         <div class="comments-section" id="comments">

@@ -52,6 +52,16 @@
                             <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>
                         </a>
                     </div>
+
+                    <% if (canManageSketches) { %>
+                        <div class="sketch-management-actions">
+                            <a href="/item/<%= item.id %>/edit" class="btn-secondary">Редактировать</a>
+                            <form action="/item/<%= item.id %>/delete" method="POST"
+                                  onsubmit="return confirm('Удалить публикацию и все её комментарии?')">
+                                <button type="submit" class="btn-danger">Удалить</button>
+                            </form>
+                        </div>
+                    <% } %>
                 </article>
             <% }) %>
         <% } else { %>

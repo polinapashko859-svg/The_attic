@@ -374,6 +374,18 @@ body {
     margin-top: 14px;
 }
 
+.sketch-management-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.sketch-management-actions form {
+    margin: 0;
+}
+
 .action-btn {
     background: transparent;
     border: 1px solid #362427;
@@ -441,6 +453,8 @@ body {
 .item-detail-actions {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
     justify-content: space-between;
     padding-top: 20px;
     border-top: 1px solid #281d1f;
@@ -827,6 +841,73 @@ select.form-control option,
     box-shadow: 0 0 12px rgba(200, 159, 109, 0.35);
 }
 
+.btn-danger {
+    background: transparent;
+    color: #f0a2a2;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.9rem;
+    border: 1px solid #6b2630;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-danger:hover {
+    background: #35171b;
+    border-color: #b94a58;
+    color: #ffe1e1;
+}
+
+.edit-conflict-page {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.table-scroll {
+    overflow-x: auto;
+    margin: 24px 0;
+}
+
+.conflict-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: #ded4c7;
+    background: #1c1516;
+}
+
+.conflict-table th,
+.conflict-table td {
+    padding: 12px;
+    border: 1px solid #463337;
+    text-align: left;
+    vertical-align: top;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.conflict-table thead th {
+    color: #f0d7b8;
+    background: #281d1f;
+}
+
+.conflict-note {
+    color: #c5b4a3;
+    line-height: 1.6;
+}
+
+.conflict-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.conflict-actions form {
+    margin: 0;
+}
+
 .custom-alert-error {
     background: #2d1417;
     border: 1px solid #6b1d28;
@@ -838,6 +919,17 @@ select.form-control option,
     align-items: center;
     gap: 10px;
     font-size: 0.92rem;
+}
+
+.custom-alert-success {
+    background: #14251b;
+    border: 1px solid #315c3f;
+    color: #b7e5c4;
+    padding: 14px 18px;
+    border-radius: 8px;
+    margin-bottom: 22px;
+    font-size: 0.92rem;
+    line-height: 1.5;
 }
 
 .error-card {
